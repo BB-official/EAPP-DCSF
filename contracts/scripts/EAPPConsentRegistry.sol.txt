@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+contract EAPPConsentRegistry {
+
+    address public admin;
+
+    struct FileRecord {
+        address owner;
+        bytes32 fileId;
+        bool registered;
+    }
+
+    struct Permission {
+        bool isAllowed;
+        uint256 expiryTime;
+    }
+
+    // File ID => File Information
+    mapping(bytes32 => FileRecord) public files;
+
+    // File ID => User Address => Permission
+    mapping(bytes32 => mapping(address => Permission))
+        public permissions;
+
+    // Events
+    event FileRegistered(
+        bytes32 indexed fileId,
+        address indexed owner
+    );
+
+    event AccessGranted(
+        bytes32 indexed fileId,
+        address indexed user,
+        uint256 expiryTime
+    );
+
+    event AccessRevoked(
+        bytes32 indexed fileId,
+        address indexed user
+    );
+
+    event AccessLogged(
+        bytes32 indexed fileId,
+        address indexed user,
+        uint256 timestamp
+    );
+
+    // Constructor
+    constructor() {
+        admin = msg.sender;
+    }
+
+    // 1. Register a File
+    function registerFile(bytes32 _fileId) public {
+
+        require(
+            _fileId != bytes32(0),
+            "Invalid File ID"
+        );
+
+        require(
+            !files[_fileId].registered,
+            "File already registered"
+        );
+
+        files[_fileId] = FileRecord({
+            owner: msg.sender,
+            fileId: _fileId,
+            registered: true
+        });
+
+        emit FileRegistered(_fileId, msg.sender);
+    }
+
+    // 2. Grant Access
+    function grantAccess(
+        bytes32 _fileId,
+        address _user,
+        uint256 _duration
+    ) public {
+
+        require(
+            files[_fileId].registered,
+            "File does not exist"
+        );
+
+        require(
+            files[_fileId].owner == msg.sender,
+            "Only owner can grant access"
+        );
+
+        require(
+            _user != address(0) && _user != msg.sender,
+            "Invalid user address"
+        );
+
+        require(
+            _duration > 0,
+            "Invalid duration"
+        );
+
+        uint256 expiry = block.timestamp + _duration;
+
+        permissions[_fileId][_user] = Permission({
+            isAllowed: true,
+            expiryTime: expiry
+        });
+
+        emit AccessGranted(_fileId, _user, expiry);
+    }
+
+    // 3. Revoke Access
+    function revokeAccess(
+        bytes32 _fileId,
+        address _user
+    ) public {
+
+        require(
+            files[_fileId].owner == msg.sender,
+            "Only owner can revoke access"
+        );
+
+        permissions[_fileId][_user].isAllowed = false;
+
+        emit AccessRevoked(_fileId, _user);
+    }
+
+    // 4. Verify Access Permission
+    function hasAccess(
+        bytes32 _fileId,
+        address _user
+    ) public view returns (bool) {
+
+        if (!files[_fileId].registered) {
+            return false;
+        }
+
+        if (files[_fileId].owner == _user) {
+            return true;
+        }
+
+        Permission memory p =
+            permissions[_fileId][_user];
+
+        return (
+            p.isAllowed &&
+            block.timestamp < p.expiryTime
+        );
+    }
+
+    // 5. Record Access Activity
+    function logAccess(bytes32 _fileId) public {
+
+        require(
+            hasAccess(_fileId, msg.sender),
+            "Access denied"
+        );
+
+        emit AccessLogged(
+            _fileId,
+            msg.sender,
+            block.timestamp
+        );
+    }
+
+    // 6. Get File Owner
+    function getFileOwner(
+        bytes32 _fileId
+    ) public view returns (address) {
+
+        require(
+            files[_fileId].registered,
+            "File does not exist"
+        );
+
+        return files[_fileId].owner;
+    }
+}
