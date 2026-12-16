@@ -1,0 +1,122 @@
+class AdaptiveGreenNodeSelector:
+
+    def __init__(self):
+        self.weights = {
+            "latency": 0.20,
+            "reliability": 0.25,
+            "energy": 0.20,
+            "cost": 0.10,
+            "security": 0.15,
+            "capacity": 0.10
+        }
+
+    def calculate_score(self, node, required_storage):
+
+        latency = max(0, min(1, 1 - node["latency"] / 500))
+
+        reliability = max(
+            0, min(1, node["uptime"] / 100)
+        )
+
+        energy = max(
+            0, min(1, 1 - node["carbon"] / 800)
+        )
+
+        cost = max(
+            0, min(1, 1 - node["cost"] / 0.20)
+        )
+
+        security = max(
+            0, min(1, node["security"] / 100)
+        )
+
+        capacity = max(
+            0, min(1, node["free_storage"] / required_storage)
+        )
+
+        score = (
+            latency * self.weights["latency"] +
+            reliability * self.weights["reliability"] +
+            energy * self.weights["energy"] +
+            cost * self.weights["cost"] +
+            security * self.weights["security"] +
+            capacity * self.weights["capacity"]
+        )
+
+        return round(score * 100, 2)
+
+    def select_node(self, nodes, required_storage):
+
+        eligible_nodes = []
+
+        for node in nodes:
+
+            if (
+                node["available"] and
+                node["free_storage"] >= required_storage and
+                node["uptime"] >= 95 and
+                node["security"] >= 70 and
+                node["latency"] <= 500
+            ):
+
+                score = self.calculate_score(
+                    node, required_storage
+                )
+
+                eligible_nodes.append({
+                    "node_id": node["node_id"],
+                    "score": score
+                })
+
+        if not eligible_nodes:
+            return None
+
+        return max(
+            eligible_nodes,
+            key=lambda x: x["score"]
+        )
+
+
+# Example storage nodes
+
+nodes = [
+    {
+        "node_id": "Node-A",
+        "latency": 40,
+        "uptime": 99,
+        "carbon": 150,
+        "cost": 0.08,
+        "security": 95,
+        "free_storage": 100,
+        "available": True
+    },
+    {
+        "node_id": "Node-B",
+        "latency": 120,
+        "uptime": 98,
+        "carbon": 80,
+        "cost": 0.05,
+        "security": 90,
+        "free_storage": 200,
+        "available": True
+    },
+    {
+        "node_id": "Node-C",
+        "latency": 250,
+        "uptime": 96,
+        "carbon": 600,
+        "cost": 0.15,
+        "security": 75,
+        "free_storage": 150,
+        "available": True
+    }
+]
+
+selector = AdaptiveGreenNodeSelector()
+
+best_node = selector.select_node(
+    nodes,
+    required_storage=50
+)
+
+print("Selected Storage Node:", best_node)
