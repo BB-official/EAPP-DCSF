@@ -5,6 +5,8 @@ contract EAPPConsentRegistry {
 
     address public admin;
 
+
+
     struct FileRecord {
         address owner;
         bytes32 fileId;

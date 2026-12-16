@@ -10,6 +10,8 @@ class AdaptiveGreenNodeSelector:
             "capacity": 0.10
         }
 
+
+
     def calculate_score(self, node, required_storage):
 
         latency = max(0, min(1, 1 - node["latency"] / 500))
